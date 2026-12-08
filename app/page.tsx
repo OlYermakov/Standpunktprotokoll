@@ -561,11 +561,17 @@ function Modal({ title, onClose, children, wide = false, full = false, keepOnBac
   );
 }
 
-function Disclosure({ className, startOpen = false, children }: {
-  className: string; startOpen?: boolean; children: React.ReactNode;
+function Disclosure({ className, startOpen = false, open: controlledOpen, onOpenChange, children }: {
+  className: string; startOpen?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(startOpen);
-  return <details className={className} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>{children}</details>;
+  const [ownOpen, setOwnOpen] = useState(startOpen);
+  const open = controlledOpen ?? ownOpen;
+  return <details className={className} open={open} onToggle={(event) => {
+    const next = event.currentTarget.open;
+    if (next === open) return;
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }}>{children}</details>;
 }
 
 function PrintCols() {
@@ -841,6 +847,16 @@ function HomeContent() {
   }, [hydrated, store]);
 
   const activeProtocol = store.protocols.find((protocol) => protocol.id === store.activeProtocolId) ?? store.protocols[0];
+  const [openStations, setOpenStations] = useState<{ protocolId: string; ids: string[] } | null>(null);
+  const openStationIds = (openStations?.protocolId === activeProtocol.id
+    ? openStations.ids
+    : activeProtocol.stations.slice(-1).map((station) => station.id))
+    .filter((id) => activeProtocol.stations.some((station) => station.id === id));
+  const targetStationId = openStationIds.at(-1) ?? "";
+  function setStationOpen(stationId: string, open: boolean) {
+    const rest = openStationIds.filter((id) => id !== stationId);
+    setOpenStations({ protocolId: activeProtocol.id, ids: open ? [...rest, stationId] : rest });
+  }
   /** Instruments from earlier records, most recently edited first. */
   const instrumentSuggestions = useMemo(() => {
     const current = activeProtocol.meta.instrument.trim();
@@ -991,7 +1007,9 @@ function HomeContent() {
   }
 
   function addStation() {
-    updateActive((protocol) => ({ ...protocol, stations: [...protocol.stations, createStation()] }));
+    const station = createStation();
+    updateActive((protocol) => ({ ...protocol, stations: [...protocol.stations, station] }));
+    setOpenStations({ protocolId: activeProtocol.id, ids: [...openStationIds, station.id] });
     window.setTimeout(() => lastStationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
 
@@ -1281,7 +1299,7 @@ function HomeContent() {
           <div className="station-list">
             {activeProtocol.stations.map((station, stationIndex) => (
               <div ref={stationIndex === activeProtocol.stations.length - 1 ? lastStationRef : undefined} key={station.id}>
-                <Disclosure className="card station-card" startOpen={stationIndex === activeProtocol.stations.length - 1}>
+                <Disclosure className={`card station-card${station.id === targetStationId ? " target-station" : ""}`} open={openStationIds.includes(station.id)} onOpenChange={(open) => setStationOpen(station.id, open)}>
                   <summary>
                     <span className="station-summary"><span className="station-index">{t("stationLetter")}{stationIndex + 1}</span>
                       <span><b>{station.point || `${t("station")} ${stationIndex + 1}`}</b><small>{countLabel(station.targets.length, "target", language)}</small></span>
@@ -1341,7 +1359,7 @@ function HomeContent() {
 
       <nav className="bottom-bar" aria-label={t("quickActions")}>
         <button type="button" onClick={addStation}><span>＋</span>{t("station")}</button>
-        <button type="button" className="bottom-primary" onClick={() => openNewTarget(activeProtocol.stations.at(-1)?.id ?? "")} disabled={!activeProtocol.stations.length}><span><TargetCrosshairIcon /></span>{t("target")}</button>
+        <button type="button" className="bottom-primary" onClick={() => openNewTarget(targetStationId)} disabled={!targetStationId}><span><TargetCrosshairIcon /></span>{t("target")}</button>
         <button type="button" onClick={() => setPdfActionsOpen(true)}><span>▤</span>PDF</button>
       </nav>
 

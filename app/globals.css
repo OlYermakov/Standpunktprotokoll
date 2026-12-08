@@ -307,7 +307,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .secondary-button:hover { border-color: var(--line-strong); background: var(--surface-soft); }
 .station-list { display: grid; gap: 12px; }
 .station-card { scroll-margin-top: 14px; }
-.station-card[open] { border-color: var(--signal-line); box-shadow: inset 3px 0 0 var(--signal), var(--shadow); }
+.station-card[open] { border-color: var(--signal-line); }
+.station-card.target-station[open] { box-shadow: inset 3px 0 0 var(--signal), var(--shadow); }
 .station-card[open] .station-index { color: var(--signal); background: var(--signal-soft); }
 .station-summary { display: flex; align-items: center; gap: 12px; }
 .station-content { border-top: 1px solid var(--line); }
