@@ -847,15 +847,13 @@ function HomeContent() {
   }, [hydrated, store]);
 
   const activeProtocol = store.protocols.find((protocol) => protocol.id === store.activeProtocolId) ?? store.protocols[0];
-  const [openStations, setOpenStations] = useState<{ protocolId: string; ids: string[] } | null>(null);
-  const openStationIds = (openStations?.protocolId === activeProtocol.id
-    ? openStations.ids
-    : activeProtocol.stations.slice(-1).map((station) => station.id))
-    .filter((id) => activeProtocol.stations.some((station) => station.id === id));
-  const targetStationId = openStationIds.at(-1) ?? "";
+  const [openStation, setOpenStation] = useState<{ protocolId: string; stationId: string } | null>(null);
+  const chosenStationId = openStation?.protocolId === activeProtocol.id
+    ? openStation.stationId
+    : activeProtocol.stations.at(-1)?.id ?? "";
+  const targetStationId = activeProtocol.stations.some((station) => station.id === chosenStationId) ? chosenStationId : "";
   function setStationOpen(stationId: string, open: boolean) {
-    const rest = openStationIds.filter((id) => id !== stationId);
-    setOpenStations({ protocolId: activeProtocol.id, ids: open ? [...rest, stationId] : rest });
+    setOpenStation({ protocolId: activeProtocol.id, stationId: open ? stationId : "" });
   }
   /** Instruments from earlier records, most recently edited first. */
   const instrumentSuggestions = useMemo(() => {
@@ -1009,7 +1007,7 @@ function HomeContent() {
   function addStation() {
     const station = createStation();
     updateActive((protocol) => ({ ...protocol, stations: [...protocol.stations, station] }));
-    setOpenStations({ protocolId: activeProtocol.id, ids: [...openStationIds, station.id] });
+    setOpenStation({ protocolId: activeProtocol.id, stationId: station.id });
     window.setTimeout(() => lastStationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
 
@@ -1299,7 +1297,7 @@ function HomeContent() {
           <div className="station-list">
             {activeProtocol.stations.map((station, stationIndex) => (
               <div ref={stationIndex === activeProtocol.stations.length - 1 ? lastStationRef : undefined} key={station.id}>
-                <Disclosure className={`card station-card${station.id === targetStationId ? " target-station" : ""}`} open={openStationIds.includes(station.id)} onOpenChange={(open) => setStationOpen(station.id, open)}>
+                <Disclosure className="card station-card" open={station.id === targetStationId} onOpenChange={(open) => setStationOpen(station.id, open)}>
                   <summary>
                     <span className="station-summary"><span className="station-index">{t("stationLetter")}{stationIndex + 1}</span>
                       <span><b>{station.point || `${t("station")} ${stationIndex + 1}`}</b><small>{countLabel(station.targets.length, "target", language)}</small></span>
