@@ -397,6 +397,14 @@ const protocolLabel = (protocol: Protocol, language: Language) => protocol.meta.
 const countTargets = (protocol: Protocol) => protocol.stations.reduce((sum, station) => sum + station.targets.length, 0);
 
 
+/** iPhone keeps the caret at the end of a filled number field, so typing appended to the old value. Select it instead. */
+function selectNumberOnFocus(event: React.FocusEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  window.setTimeout(() => {
+    if (document.activeElement === input && input.value) input.setSelectionRange(0, input.value.length);
+  }, 0);
+}
+
 function Field({ label, value, onChange, type = "text", inputMode, placeholder, signToggle = false }: {
   label: string; value: string; onChange: (value: string) => void; type?: string;
   inputMode?: "text" | "decimal" | "numeric"; placeholder?: string;
@@ -409,6 +417,7 @@ function Field({ label, value, onChange, type = "text", inputMode, placeholder, 
       <span>{label}</span>
       <input type={type} inputMode={inputMode} value={value} placeholder={placeholder}
         lang={LOCALES[language]}
+        onFocus={inputMode === "decimal" || inputMode === "numeric" ? selectNumberOnFocus : undefined}
         onChange={(event) => onChange(event.target.value)} />
       {signToggle ? <button type="button" className="sign-toggle" aria-label={t("toggleSign")}
         onClick={(event) => { event.preventDefault(); onChange(value.startsWith("-") ? value.slice(1) : `-${value}`); }}><span aria-hidden="true">+</span><span className="sign-slash" aria-hidden="true">/</span><span aria-hidden="true">−</span></button> : null}
@@ -523,7 +532,7 @@ function SuggestionField({ label, value, onChange, suggestions, onPick, inputMod
     <label className="field suggestion-field">
       <span>{label}</span>
       <input autoFocus={autoFocus} inputMode={inputMode} value={value} placeholder={placeholder} autoComplete="off"
-        onFocus={() => { setTyped(false); setOpen(true); }} onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onFocus={(event) => { setTyped(false); setOpen(true); if (inputMode === "decimal") selectNumberOnFocus(event); }} onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onChange={(event) => { onChange(event.target.value); setTyped(true); setOpen(true); }} />
       {open && options.length > 0 ? (
         <div className="suggestions" role="listbox" aria-label={t("savedSuggestions", {label})}>
