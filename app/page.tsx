@@ -887,13 +887,23 @@ function HomeContent() {
   const hiddenPointTypes = useMemo(() => new Set(store.hiddenPointTypes ?? []), [store.hiddenPointTypes]);
   const hiddenFields = useMemo(() => new Set<string>(store.hiddenFields ?? []), [store.hiddenFields]);
   const showField = (key: HideableField) => !hiddenFields.has(key);
+  /** Point types already used in saved projects or combinations that are neither standard nor own types, so they need no retyping. */
+  const usedPointTypes = useMemo(() => {
+    const known = new Set<string>([...POINT_TYPE_CHOICES.map((option) => option.value), ...customPointTypes.map((item) => item.code)]);
+    const codes = [
+      ...store.protocols.flatMap((protocol) => protocol.stations.flatMap((station) => station.targets.map((target) => target.pointType ?? ""))),
+      ...store.savedCombinations.map((item) => item.pointType ?? ""),
+    ].map((code) => code.trim()).filter((code) => code && !known.has(code));
+    return [...new Set(codes)].sort((a, b) => a.localeCompare(b));
+  }, [store.protocols, store.savedCombinations, POINT_TYPE_CHOICES, customPointTypes]);
   const savedPointTypeOptions = useMemo<Choice[]>(() => {
     const standard = new Set<string>(POINT_TYPE_CHOICES.map((option) => option.value));
     return [...POINT_TYPE_CHOICES.filter((option) => !hiddenPointTypes.has(option.value)), ...customPointTypes.filter((item) => !standard.has(item.code))
-      .map((item) => ({ value: item.code, label: item.code, detail: item.detail || t("customPointType") }))];
-  }, [POINT_TYPE_CHOICES, hiddenPointTypes, customPointTypes, t]);
-  /** Standard (even if hidden) or own type: anything else is entered as a new own type. */
-  const knownPointType = (code: string) => POINT_TYPE_CHOICES.some((option) => option.value === code) || customPointTypes.some((item) => item.code === code);
+      .map((item) => ({ value: item.code, label: item.code, detail: item.detail || t("customPointType") })),
+    ...usedPointTypes.map((code) => ({ value: code, label: code, detail: t("customPointType") }))];
+  }, [POINT_TYPE_CHOICES, hiddenPointTypes, customPointTypes, usedPointTypes, t]);
+  /** Standard (even if hidden), own or already used type: anything else is entered as a new own type. */
+  const knownPointType = (code: string) => POINT_TYPE_CHOICES.some((option) => option.value === code) || customPointTypes.some((item) => item.code === code) || usedPointTypes.includes(code);
   /** Keeps a hidden standard type visible in a picker when it is the current value. */
   const withCurrentType = (options: Choice[], value: string) => !value || options.some((option) => option.value === value)
     ? options : [...POINT_TYPE_CHOICES.filter((option) => option.value === value), ...options];
